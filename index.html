@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚔️ Mini MOBA 1v1</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --blue:#00c3ff;--blue2:#0066aa;--blue-dark:#001833;
+  --red:#ff3344;--red2:#aa0011;--red-dark:#1a0005;
+  --gold:#ffd700;--gold2:#cc9900;
+  --bg:#0a0a12;--lane:#1a1a2e;
+  --ui:#0d1117;--ui2:#161b22;
+  --text:#e6f0ff;--muted:#556080;
+  --green:#00ff88;--purple:#cc44ff;
+}
+
+body{
+  background:var(--bg);
+  font-family:'Rajdhani',sans-serif;
+  overflow:hidden;width:100vw;height:100vh;
+  display:flex;flex-direction:column;
+  user-select:none;color:var(--text);
+}
+
+/* ═══ TOP HUD ═══ */
+#hud{
+  height:56px;background:var(--ui);
+  border-bottom:2px solid #1e2a3a;
+  display:flex;align-items:center;padding:0 16px;gap:12px;
+  flex-shrink:0;z-index:100;
+  background:linear-gradient(180deg,#0d1117,#0a0e14);
+}
+
+/* Hero portraits */
+.portrait-wrap{
+  display:flex;align-items:center;gap:8px;
+}
+.portrait{
+  width:40px;height:40px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  border:2px solid;position:relative;
+}
+.portrait.blue{border-color:var(--blue);background:var(--blue-dark);box-shadow:0 0 10px rgba(0,195,255,0.3);}
+.portrait.red{border-color:var(--red);background:var(--red-dark);box-shadow:0 0 10px rgba(255,51,68,0.3);}
+
+/* HP bars */
+.hp-block{display:flex;flex-direction:column;gap:3px;width:140px;}
+.hp-bar-bg{height:8px;background:#1a1a2a;border-radius:4px;overflow:hidden;}
+.hp-bar{height:100%;border-radius:4px;transition:width 0.15s;}
+.hp-bar.blue{background:linear-gradient(90deg,#0066ff,#00c3ff);}
+.hp-bar.red{background:linear-gradient(90deg,#ff3344,#ff6644);}
+.hp-bar.mp{background:linear-gradient(90deg,#4422aa,#cc44ff);}
+.hp-label{font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:600;
+  display:flex;justify-content:space-between;color:var(--text);}
+
+/* Gold & timer */
+.hud-mid{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;}
+#timer{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700;color:var(--gold);letter-spacing:2px;}
+#wave-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:1px;}
+.gold-disp{font-size:13px;font-weight:700;color:var(--gold);}
+.gold-disp span{font-size:10px;color:var(--muted);}
+
+/* Kill score */
+.kda{text-align:center;}
+.kda-num{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:700;}
+.kda-label{font-size:9px;color:var(--muted);letter-spacing:1px;}
+
+/* ═══ GAME AREA ═══ */
+#game-wrap{flex:1;position:relative;overflow:hidden;}
+#game-canvas{display:block;image-rendering:pixelated;}
+
+/* ═══ SKILL BAR ═══ */
+#skillbar{
+  height:70px;background:var(--ui);
+  border-top:2px solid #1e2a3a;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:0 20px;flex-shrink:0;
+}
+.skill-btn{
+  width:54px;height:54px;border-radius:10px;
+  background:var(--ui2);border:2px solid #2a3a4a;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;transition:all 0.1s;
+  gap:1px;
+}
+.skill-btn:hover{border-color:var(--blue);transform:translateY(-2px);}
+.skill-btn.ready{border-color:var(--blue);box-shadow:0 0 12px rgba(0,195,255,0.4);}
+.skill-btn.active-anim{border-color:var(--gold);box-shadow:0 0 16px rgba(255,215,0,0.6);}
+.skill-btn .sk-icon{font-size:22px;line-height:1;}
+.skill-btn .sk-key{font-size:9px;color:var(--muted);font-family:'Orbitron',sans-serif;}
+.skill-btn .sk-name{font-size:8px;color:#aabbcc;font-family:'Rajdhani',sans-serif;font-weight:600;}
+.cd-overlay{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  background:rgba(0,0,0,0.7);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700;color:#fff;
+}
+.skill-divider{width:2px;height:40px;background:#1e2a3a;border-radius:2px;}
+
+/* WASD hint */
+#move-hint{
+  position:absolute;bottom:80px;left:16px;
+  background:rgba(0,0,0,0.6);border:1px solid #2a3a4a;border-radius:8px;
+  padding:8px 12px;font-size:10px;color:var(--muted);
+  font-family:'Rajdhani',sans-serif;font-weight:600;line-height:1.8;
+  backdrop-filter:blur(4px);
+}
+
+/* ═══ FLOATING TEXTS ═══ */
+.dmg-text{
+  position:absolute;font-family:'Orbitron',sans-serif;font-weight:700;
+  pointer-events:none;z-index:200;white-space:nowrap;
+  animation:dmgFloat 1.2s forwards;
+  text-shadow:0 0 8px currentColor, 1px 1px 0 #000;
+}
+@keyframes dmgFloat{
+  0%{opacity:1;transform:translateY(0) scale(1);}
+  30%{opacity:1;transform:translateY(-18px) scale(1.15);}
+  100%{opacity:0;transform:translateY(-48px) scale(0.8);}
+}
+
+/* ═══ GAME OVER ═══ */
+#gameover{
+  display:none;position:fixed;top:0;left:0;width:100%;height:100%;
+  background:rgba(0,0,0,0.85);z-index:500;
+  align-items:center;justify-content:center;flex-direction:column;gap:16px;
+  backdrop-filter:blur(6px);
+}
+#gameover.show{display:flex;}
+#gameover h1{font-family:'Orbitron',sans-serif;font-size:48px;font-weight:900;letter-spacing:4px;}
+#gameover h1.win{color:var(--gold);text-shadow:0 0 30px var(--gold);}
+#gameover h1.lose{color:var(--red);text-shadow:0 0 30px var(--red);}
+#gameover .stats{font-size:16px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:600;text-align:center;line-height:2;}
+#gameover .stats span{color:var(--text);}
+#restart-btn{
+  margin-top:8px;background:var(--blue2);border:2px solid var(--blue);
+  color:#fff;font-size:14px;padding:12px 32px;border-radius:8px;
+  cursor:pointer;font-family:'Orbitron',sans-serif;font-weight:700;letter-spacing:2px;
+  transition:all 0.15s;
+}
+#restart-btn:hover{background:var(--blue);box-shadow:0 0 20px var(--blue);}
+
+/* ═══ NOTIFICATION ═══ */
+#notif{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  background:rgba(255,215,0,0.15);border:1px solid var(--gold);
+  color:var(--gold);font-size:12px;padding:6px 16px;border-radius:6px;
+  z-index:300;display:none;font-family:'Rajdhani',sans-serif;font-weight:700;
+  letter-spacing:1px;backdrop-filter:blur(4px);
+  animation:notifPop 0.2s ease;
+}
+@keyframes notifPop{from{opacity:0;transform:translateX(-50%) scale(0.8);}to{opacity:1;transform:translateX(-50%) scale(1);}}
+
+/* ═══ MINIMAP ═══ */
+#minimap{
+  position:absolute;bottom:80px;right:16px;
+  width:180px;height:36px;
+  background:rgba(0,0,0,0.7);border:1px solid #2a3a4a;border-radius:6px;
+  overflow:hidden;
+}
+#minimap canvas{display:block;}
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud">
+  <!-- Blue hero stats -->
+  <div class="portrait-wrap">
+    <div class="portrait blue" id="p-portrait">⚔️</div>
+    <div class="hp-block">
+      <div class="hp-label"><span id="p-hp-txt">500/500</span><span id="p-gold-txt" style="color:var(--gold);">💰0</span></div>
+      <div class="hp-bar-bg"><div class="hp-bar blue" id="p-hp-bar" style="width:100%"></div></div>
+      <div class="hp-bar-bg"><div class="hp-bar mp" id="p-mp-bar" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <!-- KDA -->
+  <div class="kda" style="margin-left:8px;">
+    <div class="kda-num" style="color:var(--blue)"><span id="p-kills">0</span> / <span id="p-deaths">0</span></div>
+    <div class="kda-label">K / D</div>
+  </div>
+
+  <!-- Middle -->
+  <div class="hud-mid">
+    <div id="timer">00:00</div>
+    <div id="wave-label">WAVE 1 — <span id="minion-count">0</span> MINIONS</div>
+    <div style="display:flex;gap:20px;margin-top:2px;">
+      <div style="text-align:center;">
+        <div style="font-size:9px;color:var(--muted);">TOWERS</div>
+        <div id="tower-score" style="font-size:13px;color:var(--gold);font-family:'Orbitron',sans-serif;">🏰1 vs 1🏰</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KDA enemy -->
+  <div class="kda" style="margin-right:8px;">
+    <div class="kda-num" style="color:var(--red)"><span id="e-kills">0</span> / <span id="e-deaths">0</span></div>
+    <div class="kda-label">K / D</div>
+  </div>
+
+  <!-- Red hero stats -->
+  <div class="portrait-wrap">
+    <div class="hp-block" style="align-items:flex-end;">
+      <div class="hp-label"><span id="e-hp-txt">500/500</span></div>
+      <div class="hp-bar-bg"><div class="hp-bar red" id="e-hp-bar" style="width:100%"></div></div>
+      <div class="hp-bar-bg" style="width:140px;"><div class="hp-bar" style="background:linear-gradient(90deg,#aa2200,#ff6600);width:70%;" id="e-mp-bar"></div></div>
+    </div>
+    <div class="portrait red">🤖</div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game-wrap">
+  <canvas id="game-canvas"></canvas>
+  <div id="minimap"><canvas id="mm-canvas" width="180" height="36"></canvas></div>
+  <div id="move-hint"> ←→ : Di chuyển<br>↑ / Space : Nhảy<br>Q W E : Skill<br>Click / R : Tấn công</div>
+  <div id="notif"></div>
+</div>
+
+<!-- SKILL BAR -->
+<div id="skillbar">
+  <div class="skill-btn ready" id="sk0" onclick="castSkill(0)">
+    <div class="sk-icon">⚔️</div>
+    <div class="sk-name">Slash</div>
+    <div class="sk-key">Q</div>
+  </div>
+  <div class="skill-btn ready" id="sk1" onclick="castSkill(1)">
+    <div class="sk-icon">🌪️</div>
+    <div class="sk-name">Spin</div>
+    <div class="sk-key">W</div>
+  </div>
+  <div class="skill-btn ready" id="sk2" onclick="castSkill(2)">
+    <div class="sk-icon">💥</div>
+    <div class="sk-name">Burst</div>
+    <div class="sk-key">E</div>
+  </div>
+  <div class="skill-divider"></div>
+  <div class="skill-btn ready" id="sk3" onclick="castSkill(3)">
+    <div class="sk-icon">🛡️</div>
+    <div class="sk-name">Shield</div>
+    <div class="sk-key">D</div>
+  </div>
+  <div class="skill-btn ready" id="sk4" onclick="castSkill(4)">
+    <div class="sk-icon">⚡</div>
+    <div class="sk-name">Dash</div>
+    <div class="sk-key">F</div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameover">
+  <h1 id="go-title">VICTORY</h1>
+  <div class="stats" id="go-stats"></div>
+  <button id="restart-btn" onclick="initGame()">⚔️ PLAY AGAIN</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//   MINI MOBA 1v1  —  Side-scroller
+// ═══════════════════════════════════════════════════════
+
+const canvas = document.getElementById('game-canvas');
+const ctx    = canvas.getContext('2d');
+const mmCvs  = document.getElementById('mm-canvas');
+const mmCtx  = mmCvs.getContext('2d');
+
+function resize(){
+  canvas.width  = document.getElementById('game-wrap').clientWidth;
+  canvas.height = document.getElementById('game-wrap').clientHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─── WORLD ───────────────────────────────────
+const WORLD_W = 4000;
+const GROUND  = () => canvas.height - 100;
+const GRAVITY = 0.55;
+const CAM     = {x: 0}; // camera scroll offset
+
+// ─── PLATFORM / LANE ─────────────────────────
+// Main lane: ground level. Some platforms above.
+const PLATFORMS = [
+  // ground — full width
+  {x:0,      y:()=>GROUND(), w:WORLD_W, h:20, type:'ground'},
+  // raised platforms
+  {x:600,    y:()=>GROUND()-110, w:200, h:16, type:'plat'},
+  {x:1200,   y:()=>GROUND()-130, w:180, h:16, type:'plat'},
+  {x:1800,   y:()=>GROUND()-110, w:220, h:16, type:'plat'},
+  {x:2400,   y:()=>GROUND()-130, w:180, h:16, type:'plat'},
+  {x:3100,   y:()=>GROUND()-110, w:200, h:16, type:'plat'},
+];
+
+// ─── STRUCTURES ──────────────────────────────
+const TOWERS = [
+  // Blue towers (player side, left)
+  {x:150,  team:'blue', hp:1200, maxHp:1200, range:350, dmg:40, atkSpd:1.8, lastAtk:0, alive:true, isNexus:false},
+  {x:60,   team:'blue', hp:2000, maxHp:2000, range:320, dmg:55, atkSpd:2.0, lastAtk:0, alive:true, isNexus:true},
+  // Red towers (enemy side, right)
+  {x:WORLD_W-200, team:'red', hp:1200, maxHp:1200, range:350, dmg:40, atkSpd:1.8, lastAtk:0, alive:true, isNexus:false},
+  {x:WORLD_W-80,  team:'red', hp:2000, maxHp:2000, range:320, dmg:55, atkSpd:2.0, lastAtk:0, alive:true, isNexus:true},
+];
+
+// ─── HERO FACTORY ────────────────────────────
+function makeHero(team) {
+  const isBlue = team === 'blue';
+  return {
+    team,
+    x: isBlue ? 300 : WORLD_W - 300,
+    y: GROUND() - 48,
+    w: 36, h: 48,
+    vx: 0, vy: 0,
+    onGround: false,
+    hp: 600, maxHp: 600,
+    mp: 100, maxMp: 100,
+    atk: 55, def: 10,
+    speed: 4.5,
+    kills: 0, deaths: 0,
+    gold: 0,
+    level: 1, xp: 0, xpNext: 100,
+    respawnTimer: 0,
+    dead: false,
+    shielded: false, shieldTimer: 0,
+    dashing: false, dashTimer: 0, dashVx: 0,
+    facingRight: isBlue,
+    lastAtk: 0, atkCooldown: 600,
+    lastMpRegen: 0,
+    invincible: 0, // frames of invincibility after respawn
+    color: isBlue ? '#00c3ff' : '#ff3344',
+    icon: isBlue ? '⚔️' : '🤖',
+  };
+}
+
+// ─── PROJECTILES ─────────────────────────────
+let projectiles = [];
+function makeProjectile(x, y, vx, team, dmg, type='normal') {
+  return {x, y, vx, vy:0, team, dmg, type,
+    w: type==='burst'?18:type==='spin'?12:8,
+    h: type==='burst'?18:type==='spin'?12:8,
+    life: 80, color: team==='blue'?'#00c3ff':'#ff3344'};
+}
+
+// ─── MINIONS ─────────────────────────────────
+let minions = [];
+let waveTimer = 0;
+let waveNum   = 0;
+function spawnWave() {
+  waveNum++;
+  const count = Math.min(4 + waveNum, 8);
+  for(let i=0;i<count;i++) {
+    // Blue minion (goes right)
+    minions.push({
+      team:'blue', x:180+i*30, y:GROUND()-30,
+      w:22,h:30, vx:1.5, vy:0, onGround:false,
+      hp:120+waveNum*15, maxHp:120+waveNum*15,
+      atk:18+waveNum*2, lastAtk:0, atkSpd:1200,
+      alive:true, color:'#2244ff', icon:'🗡️',
+    });
+    // Red minion (goes left)
+    minions.push({
+      team:'red', x:WORLD_W-180-i*30, y:GROUND()-30,
+      w:22,h:30, vx:-1.5, vy:0, onGround:false,
+      hp:120+waveNum*15, maxHp:120+waveNum*15,
+      atk:18+waveNum*2, lastAtk:0, atkSpd:1200,
+      alive:true, color:'#ff2244', icon:'🗡️',
+    });
+  }
+  showNotif(`⚔️ Wave ${waveNum} — ${count} minions each side!`);
+}
+
+// ─── SKILLS ──────────────────────────────────
+const SKILLS = [
+  {name:'Slash',   icon:'⚔️', cd:1200, mpCost:15, key:'Q', desc:'Basic slash projectile'},
+  {name:'Spin',    icon:'🌪️', cd:4000, mpCost:30, key:'E', desc:'Spinning AoE around hero'},
+  {name:'Burst',   icon:'💥', cd:8000, mpCost:50, key:'R', desc:'Big explosive shot'},
+  {name:'Shield',  icon:'🛡️', cd:6000, mpCost:40, key:'1', desc:'2s damage immunity'},
+  {name:'Dash',    icon:'⚡', cd:3000, mpCost:25, key:'2', desc:'Quick dash forward'},
+];
+let skillCds = [0,0,0,0,0];
+let skillActive = [-1]; // currently casting
+
+// ─── GAME STATE ──────────────────────────────
+let player, enemy;
+let gameRunning = false;
+let startTime   = 0;
+let frameCount  = 0;
+let particles   = [];
+let dmgTexts    = [];
+
+// ─── INPUT ───────────────────────────────────
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if(e.code==='KeyQ') castSkill(0);
+  if(e.code==='KeyW') castSkill(1);
+  if(e.code==='KeyE') castSkill(2);
+  if(e.code==='KeyD') castSkill(3);
+  if(e.code==='KeyF') castSkill(4);
+  if(e.code==='KeyR'||e.code==='KeyZ') basicAttack();
+  e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+canvas.addEventListener('click', basicAttack);
+
+// ─── INIT ────────────────────────────────────
+function initGame() {
+  document.getElementById('gameover').classList.remove('show');
+  player   = makeHero('blue');
+  enemy    = makeHero('red');
+  minions  = [];
+  projectiles = [];
+  particles   = [];
+  dmgTexts    = [];
+  TOWERS.forEach(t => { t.hp=t.maxHp; t.alive=true; t.lastAtk=0; });
+  skillCds  = [0,0,0,0,0];
+  waveTimer = 0;
+  waveNum   = 0;
+  startTime = Date.now();
+  frameCount= 0;
+  gameRunning=true;
+  enemy.gold = 0;
+  // reset kills/deaths display
+  ['p-kills','p-deaths','e-kills','e-deaths'].forEach(id=>document.getElementById(id).textContent='0');
+  requestAnimationFrame(loop);
+}
+
+// ─── BASIC ATTACK ─────────────────────────────
+function basicAttack() {
+  if(!gameRunning || player.dead) return;
+  const now = Date.now();
+  if(now - player.lastAtk < player.atkCooldown) return;
+  player.lastAtk = now;
+  const dir = player.facingRight ? 1 : -1;
+  projectiles.push(makeProjectile(
+    player.x + player.w/2, player.y + player.h/2 - 8,
+    dir * 9, 'blue', player.atk, 'normal'
+  ));
+  flashSkillBtn(-1);
+}
+
+// ─── SKILL CAST ──────────────────────────────
+function castSkill(idx) {
+  if(!gameRunning || player.dead) return;
+  const now = Date.now();
+  if(skillCds[idx] > now) return;
+  const sk = SKILLS[idx];
+  if(player.mp < sk.mpCost) { showNotif('❌ Không đủ MP!'); return; }
+  player.mp -= sk.mpCost;
+  skillCds[idx] = now + sk.cd;
+  flashSkillBtn(idx);
+
+  const dir = player.facingRight ? 1 : -1;
+  const cx  = player.x + player.w/2;
+  const cy  = player.y + player.h/2;
+
+  if(idx===0) { // Slash — fast projectile
+    projectiles.push(makeProjectile(cx, cy-8, dir*13, 'blue', player.atk*1.4, 'normal'));
+  }
+  else if(idx===1) { // Spin — 3 projectiles fan
+    [-1,0,1].forEach(off=>{
+      projectiles.push(makeProjectile(cx, cy-8+off*12, dir*8, 'blue', player.atk*0.9, 'spin'));
+    });
+    spawnParticleBurst(player.x+player.w/2, player.y+player.h/2, '#00c3ff', 12);
+  }
+  else if(idx===2) { // Burst — big slow projectile
+    projectiles.push(makeProjectile(cx, cy-8, dir*6, 'blue', player.atk*2.8, 'burst'));
+  }
+  else if(idx===3) { // Shield
+    player.shielded=true; player.shieldTimer=120;
+    player.invincible=120;
+    spawnParticleBurst(cx, cy, '#ffd700', 16);
+    showNotif('🛡️ Shield active!');
+  }
+  else if(idx===4) { // Dash
+    player.dashing=true; player.dashTimer=18;
+    player.dashVx = dir*14;
+    player.invincible=18;
+    spawnParticleBurst(cx, cy, '#00ffcc', 10);
+  }
+}
+
+function flashSkillBtn(idx) {
+  const ids = idx===-1 ? [] : [idx];
+  if(idx===-1) return;
+  const el = document.getElementById('sk'+idx);
+  if(!el) return;
+  el.classList.add('active-anim');
+  setTimeout(()=>el.classList.remove('active-anim'),300);
+}
+
+// ─── PHYSICS ─────────────────────────────────
+function applyPhysics(entity) {
+  if(entity.dead) return;
+
+  // gravity
+  entity.vy += GRAVITY;
+  entity.x += entity.vx;
+  entity.y += entity.vy;
+
+  // platform collision
+  entity.onGround = false;
+  for(const p of PLATFORMS) {
+    const py = p.y();
+    if(entity.vx>=0 || true) { // check all
+      if(entity.x+entity.w > p.x && entity.x < p.x+p.w &&
+         entity.y+entity.h > py && entity.y+entity.h < py+p.h+entity.vy+8 &&
+         entity.vy >= 0) {
+        entity.y = py - entity.h;
+        entity.vy = 0;
+        entity.onGround = true;
+        break;
+      }
+    }
+  }
+
+  // World bounds
+  entity.x = Math.max(0, Math.min(WORLD_W - entity.w, entity.x));
+}
+
+function applyPhysicsMinion(m) {
+  if(!m.alive) return;
+  m.vy += GRAVITY;
+  m.x += m.vx;
+  m.y += m.vy;
+  m.onGround = false;
+  for(const p of PLATFORMS) {
+    const py = p.y();
+    if(m.x+m.w>p.x && m.x<p.x+p.w &&
+       m.y+m.h>py && m.y+m.h<py+p.h+8 && m.vy>=0) {
+      m.y = py - m.h;
+      m.vy = 0;
+      m.onGround = true;
+      break;
+    }
+  }
+  m.x = Math.max(0, Math.min(WORLD_W-m.w, m.x));
+}
+
+// ─── PLAYER INPUT ────────────────────────────
+function handleInput() {
+  if(player.dead || !gameRunning) return;
+
+  // Dash override
+  if(player.dashing && player.dashTimer>0) {
+    player.vx = player.dashVx;
+    player.dashTimer--;
+    if(player.dashTimer<=0) {player.dashing=false; player.vx=0;}
+    return;
+  }
+
+  let moving = false;
+  if(keys['ArrowLeft'] || keys['KeyA']) {
+    player.vx = -player.speed; player.facingRight=false; moving=true;
+  } else if(keys['ArrowRight'] || keys['KeyD']) {
+    player.vx = player.speed; player.facingRight=true; moving=true;
+  } else {
+    player.vx *= 0.7; // friction
+    if(Math.abs(player.vx)<0.2) player.vx=0;
+  }
+
+  if((keys['ArrowUp']||keys['KeyW']||keys['Space']) && player.onGround) {
+    player.vy = -13.5;
+  }
+}
+
+// ─── ENEMY AI ────────────────────────────────
+const AI = {
+  state: 'lane', // lane | fight | retreat | gank
+  target: null,
+  thinkTimer: 0,
+};
+function updateEnemyAI(now) {
+  if(enemy.dead || !gameRunning) return;
+
+  AI.thinkTimer--;
+  if(AI.thinkTimer <= 0) {
+    AI.thinkTimer = 20;
+    const dist = Math.abs(enemy.x - player.x);
+    const eHpPct = enemy.hp / enemy.maxHp;
+    const pHpPct = player.hp / player.maxHp;
+
+    if(eHpPct < 0.25 && dist > 300) AI.state = 'retreat';
+    else if(dist < 350) AI.state = 'fight';
+    else AI.state = 'lane';
+  }
+
+  const dist = Math.abs(enemy.x - player.x);
+
+  if(AI.state === 'retreat') {
+    // Run back to nexus
+    const target = WORLD_W - 350;
+    enemy.vx = enemy.x < target ? 2.5 : -2.5;
+    enemy.facingRight = enemy.vx > 0;
+    // Heal slightly while retreating
+    if(enemy.hp < enemy.maxHp) enemy.hp = Math.min(enemy.maxHp, enemy.hp+0.3);
+  }
+  else if(AI.state === 'fight') {
+    // Approach player
+    if(dist > 80) {
+      enemy.vx = enemy.x > player.x ? -3 : 3;
+      enemy.facingRight = enemy.vx > 0;
+    } else {
+      enemy.vx *= 0.6;
+      // Attack!
+      if(now - enemy.lastAtk > enemy.atkCooldown) {
+        enemy.lastAtk = now;
+        const dir = enemy.x > player.x ? -1 : 1;
+        projectiles.push(makeProjectile(
+          enemy.x+enemy.w/2, enemy.y+enemy.h/2-8,
+          dir*9, 'red', enemy.atk, 'normal'
+        ));
+        // Occasionally use skills
+        const r = Math.random();
+        if(r < 0.15) enemyCastSkill(0); // slash
+        else if(r < 0.25) enemyCastSkill(1);
+        else if(r < 0.30 && enemy.hp/enemy.maxHp < 0.5) enemyCastSkill(2);
+      }
+    }
+    // Jump occasionally to dodge
+    if(enemy.onGround && Math.random()<0.02) enemy.vy=-12;
+  }
+  else { // lane
+    // Push forward (left toward player nexus)
+    const frontLine = findFrontLine('red');
+    enemy.vx = enemy.x > frontLine ? -2.5 : 1;
+    enemy.facingRight = enemy.vx > 0;
+    if(enemy.onGround && Math.random()<0.01) enemy.vy=-12;
+    // Attack nearby minions/towers
+    if(now - enemy.lastAtk > enemy.atkCooldown*1.2) {
+      const nearest = findNearestTarget(enemy, 280);
+      if(nearest) {
+        enemy.lastAtk = now;
+        const dir = nearest.x > enemy.x ? 1 : -1;
+        enemy.facingRight = dir>0;
+        projectiles.push(makeProjectile(
+          enemy.x+enemy.w/2, enemy.y+enemy.h/2-8,
+          dir*8, 'red', enemy.atk, 'normal'
+        ));
+      }
+    }
+  }
+
+  // Jump over obstacles
+  if(enemy.onGround && Math.random()<0.005) enemy.vy=-11;
+}
+
+function enemyCastSkill(idx) {
+  const now = Date.now();
+  const sk = SKILLS[idx];
+  if(enemy.mp < sk.mpCost) return;
+  enemy.mp -= sk.mpCost;
+  const dir = enemy.facingRight ? 1 : -1;
+  const cx = enemy.x+enemy.w/2, cy=enemy.y+enemy.h/2;
+  if(idx===0) projectiles.push(makeProjectile(cx,cy-8,dir*13,'red',enemy.atk*1.4,'normal'));
+  else if(idx===1) [-1,0,1].forEach(o=>projectiles.push(makeProjectile(cx,cy-8+o*12,dir*8,'red',enemy.atk*0.9,'spin')));
+  else if(idx===2) projectiles.push(makeProjectile(cx,cy-8,dir*6,'red',enemy.atk*2.8,'burst'));
+}
+
+function findFrontLine(team) {
+  // Find furthest friendly minion
+  let best = team==='red' ? WORLD_W-200 : 200;
+  for(const m of minions) {
+    if(!m.alive||m.team!==team) continue;
+    if(team==='red') best = Math.min(best, m.x);
+    else best = Math.max(best, m.x);
+  }
+  return best;
+}
+function findNearestTarget(hero, range) {
+  let best=null, bd=range;
+  const enemies = hero.team==='red'
+    ? [...minions.filter(m=>m.alive&&m.team==='blue'), player.dead?null:player].filter(Boolean)
+    : [...minions.filter(m=>m.alive&&m.team==='red'), enemy.dead?null:enemy].filter(Boolean);
+  for(const e of enemies) {
+    const d=Math.abs(hero.x-e.x);
+    if(d<bd){bd=d;best=e;}
+  }
+  return best;
+}
+
+// ─── MINION AI ───────────────────────────────
+function updateMinions(now) {
+  for(const m of minions) {
+    if(!m.alive) continue;
+    applyPhysicsMinion(m);
+
+    // March toward enemy base
+    const dir = m.team==='blue' ? 1 : -1;
+    m.vx = dir * 1.5;
+    m.facingRight = dir>0;
+
+    // Find nearest enemy to attack
+    const targets = m.team==='blue'
+      ? [...minions.filter(x=>x.alive&&x.team==='red'), enemy.dead?null:enemy].filter(Boolean)
+      : [...minions.filter(x=>x.alive&&x.team==='blue'), player.dead?null:player].filter(Boolean);
+
+    let nearest=null, nd=200;
+    for(const t of targets){const d=Math.abs(m.x-t.x);if(d<nd){nd=d;nearest=t;}}
+
+    if(nearest && nd < 60) {
+      m.vx = 0; // stop and fight
+      if(now - m.lastAtk > m.atkSpd) {
+        m.lastAtk = now;
+        dealDamage(nearest, m.atk, null, m.team);
+        spawnHitParticle(nearest.x+nearest.w/2, nearest.y, m.team==='blue'?'#4488ff':'#ff4444');
+      }
+    }
+
+    // Attack towers in range
+    for(const t of TOWERS) {
+      if(!t.alive || t.team===m.team) continue;
+      if(Math.abs(m.x - t.x) < 100) {
+        if(now - m.lastAtk > m.atkSpd) {
+          m.lastAtk = now;
+          t.hp -= m.atk;
+          spawnHitParticle(t.x+20, GROUND()-60, m.team==='blue'?'#4488ff':'#ff4444');
+          if(t.hp<=0){
+            t.alive=false;
+            showNotif(m.team==='blue'?'🏰 Enemy Tower destroyed!':'🏰 Your Tower is down!');
+            spawnParticleBurst(t.x+20, GROUND()-60, m.team==='blue'?'#00c3ff':'#ff3344', 30);
+            if(t.isNexus) endGame(m.team==='blue');
+          }
+        }
+      }
+    }
+  }
+  // Cull dead minions
+  minions = minions.filter(m=>m.alive);
+}
+
+// ─── TOWER AI ────────────────────────────────
+function updateTowers(now) {
+  for(const t of TOWERS) {
+    if(!t.alive) continue;
+    if(now - t.lastAtk < t.atkSpd*1000) continue;
+
+    // Find nearest enemy in range
+    const enemies = t.team==='blue'
+      ? [...minions.filter(m=>m.alive&&m.team==='red'), enemy.dead?null:enemy].filter(Boolean)
+      : [...minions.filter(m=>m.alive&&m.team==='blue'), player.dead?null:player].filter(Boolean);
+
+    let nearest=null, nd=t.range;
+    for(const e of enemies) {
+      const d=Math.abs(e.x-t.x);
+      if(d<nd){nd=d;nearest=e;}
+    }
+    if(nearest) {
+      t.lastAtk = now;
+      dealDamage(nearest, t.dmg, null, t.team);
+      // Visual: shoot projectile
+      const dir = nearest.x>t.x?1:-1;
+      projectiles.push({
+        x:t.x+20, y:GROUND()-70,
+        vx:dir*10, vy:-2,
+        team:t.team, dmg:0, type:'tower',
+        w:6,h:6, life:30,
+        color:t.team==='blue'?'#00aaff':'#ff4422',
+        isTowerShot:true,
+      });
+    }
+  }
+}
+
+// ─── DAMAGE ──────────────────────────────────
+function dealDamage(target, rawDmg, srcTeam, fromTeam) {
+  if(!target || target.dead) return;
+  if(target.invincible && target.invincible>0) return;
+  const dmg = Math.max(1, rawDmg - (target.def||0)*0.3) | 0;
+  target.hp -= dmg;
+  spawnDmgText(target.x+target.w/2, target.y, dmg, fromTeam);
+
+  if(target.hp <= 0) {
+    target.hp = 0;
+    if(target === player || target === enemy) killHero(target, fromTeam);
+    else if(target.alive !== undefined) {
+      target.alive = false;
+      // Gold for kill
+      const killer = fromTeam==='blue' ? player : enemy;
+      killer.gold += 25 + waveNum*2;
+      killer.xp   += 30;
+      checkLevelUp(killer);
+    }
+  }
+}
+
+function killHero(hero, killerTeam) {
+  if(hero.dead) return;
+  hero.dead = true;
+  hero.hp   = 0;
+  hero.vx   = 0; hero.vy = 0;
+
+  const killer = killerTeam==='blue' ? player : enemy;
+  killer.kills++;
+  hero.deaths++;
+  killer.gold += 150 + hero.level*20;
+  killer.xp   += 120;
+  checkLevelUp(killer);
+
+  spawnParticleBurst(hero.x+hero.w/2, hero.y+hero.h/2, hero.color, 25);
+  showNotif(killerTeam==='blue'?'⚔️ First Blood! +150G':'💀 You were killed! Enemy +150G');
+
+  // Respawn timer
+  const delay = 4000 + hero.level*500;
+  hero.respawnTimer = delay;
+  setTimeout(()=>{
+    hero.dead = false;
+    hero.hp   = hero.maxHp;
+    hero.mp   = hero.maxMp;
+    hero.x    = hero.team==='blue' ? 280 : WORLD_W-280;
+    hero.y    = GROUND() - hero.h;
+    hero.vx=0; hero.vy=0;
+    hero.invincible = 90;
+    showNotif(hero.team==='blue'?'🔵 You respawned!':'🔴 Enemy respawned!');
+  }, delay);
+
+  updateHUDKDA();
+}
+
+function checkLevelUp(hero) {
+  if(hero.xp >= hero.xpNext) {
+    hero.level++;
+    hero.xp -= hero.xpNext;
+    hero.xpNext = Math.floor(hero.xpNext * 1.4);
+    hero.maxHp  += 60;
+    hero.hp     = hero.maxHp;
+    hero.maxMp  += 15;
+    hero.mp     = hero.maxMp;
+    hero.atk    += 8;
+    hero.speed  += 0.15;
+    if(hero.team==='blue') showNotif(`🆙 Level ${hero.level}! +HP +ATK!`);
+    spawnParticleBurst(hero.x+hero.w/2, hero.y, '#ffd700', 20);
+  }
+}
+
+// ─── PROJECTILE UPDATE ───────────────────────
+function updateProjectiles(now) {
+  for(const p of projectiles) {
+    p.x += p.vx;
+    p.y += (p.vy||0);
+    p.life--;
+
+    if(p.isTowerShot) continue; // visual only
+
+    // Hit enemies
+    const targets = p.team==='blue'
+      ? [...minions.filter(m=>m.alive&&m.team==='red'), enemy.dead?null:enemy,...TOWERS.filter(t=>t.alive&&t.team==='red')].filter(Boolean)
+      : [...minions.filter(m=>m.alive&&m.team==='blue'), player.dead?null:player,...TOWERS.filter(t=>t.alive&&t.team==='blue')].filter(Boolean);
+
+    for(const t of targets) {
+      const tx = t.x||t.x; const ty = t.y!==undefined?t.y:GROUND()-80;
+      const tw = t.w||40;   const th = t.h||60;
+      if(p.x+p.w>tx && p.x<tx+tw && p.y+p.h>ty && p.y<ty+th) {
+        dealDamage(t, p.dmg, null, p.team);
+        spawnHitParticle(p.x, p.y, p.color);
+        p.life=-1; break;
+      }
+    }
+
+    // Ground collision
+    if(p.y > GROUND()) p.life=-1;
+  }
+  projectiles = projectiles.filter(p=>p.life>0);
+}
+
+// ─── PARTICLES ───────────────────────────────
+function spawnParticleBurst(x, y, color, count=12) {
+  for(let i=0;i<count;i++) {
+    const angle = (Math.PI*2/count)*i + Math.random()*0.3;
+    const speed = 2+Math.random()*4;
+    particles.push({
+      x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-2,
+      color,life:30+Math.random()*20,maxLife:50,r:3+Math.random()*3,
+    });
+  }
+}
+function spawnHitParticle(x, y, color) {
+  for(let i=0;i<5;i++) {
+    particles.push({
+      x,y,vx:(Math.random()-0.5)*5,vy:-Math.random()*4,
+      color,life:15,maxLife:15,r:2+Math.random()*2,
+    });
+  }
+}
+function spawnDmgText(x, y, dmg, team) {
+  const el = document.createElement('div');
+  el.className='dmg-text';
+  el.textContent = '-'+dmg;
+  el.style.color  = team==='blue'?'#00c3ff':'#ff4444';
+  el.style.fontSize= dmg>80?'18px':dmg>40?'14px':'11px';
+  // convert world to screen
+  const sx = x - CAM.x;
+  const sy = y + document.getElementById('hud').offsetHeight;
+  el.style.left = sx+'px';
+  el.style.top  = sy+'px';
+  document.getElementById('game-wrap').appendChild(el);
+  setTimeout(()=>el.remove(), 1200);
+}
+
+// ─── CAMERA ──────────────────────────────────
+function updateCamera() {
+  const targetX = player.x - canvas.width/2 + player.w/2;
+  CAM.x += (targetX - CAM.x) * 0.1;
+  CAM.x = Math.max(0, Math.min(WORLD_W - canvas.width, CAM.x));
+}
+
+// ─── DRAW ────────────────────────────────────
+function draw(now) {
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#0a0e1a');
+  sky.addColorStop(0.6,'#0d1a2e');
+  sky.addColorStop(1,'#0a1220');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+
+  // Stars
+  ctx.fillStyle='rgba(255,255,255,0.4)';
+  for(let i=0;i<60;i++){
+    const sx=(i*137.5+CAM.x*0.05)%W;
+    const sy=(i*73)%( H*0.55);
+    ctx.fillRect(sx,sy,1,1);
+  }
+
+  ctx.save();
+  ctx.translate(-CAM.x, 0);
+
+  // Background mountains
+  ctx.fillStyle='#101828';
+  for(let i=0;i<12;i++){
+    const mx=i*380-CAM.x*0.3+CAM.x;
+    const mh=90+Math.sin(i*1.7)*50;
+    ctx.beginPath();
+    ctx.moveTo(mx,GROUND());
+    ctx.lineTo(mx+190,GROUND()-mh);
+    ctx.lineTo(mx+380,GROUND());
+    ctx.fill();
+  }
+
+  // Ground
+  const groundY = GROUND();
+  const gGrad = ctx.createLinearGradient(0,groundY,0,groundY+100);
+  gGrad.addColorStop(0,'#1a2a1a');
+  gGrad.addColorStop(0.3,'#0f1a0f');
+  gGrad.addColorStop(1,'#080e08');
+  ctx.fillStyle=gGrad;
+  ctx.fillRect(0,groundY,WORLD_W,100);
+  // Ground line
+  ctx.fillStyle='#2a4a2a';
+  ctx.fillRect(0,groundY,WORLD_W,3);
+
+  // Lane path
+  ctx.fillStyle='rgba(30,50,80,0.25)';
+  ctx.fillRect(0,groundY-6,WORLD_W,6);
+
+  // Platforms
+  for(const p of PLATFORMS) {
+    if(p.type==='plat') {
+      const py=p.y();
+      const pGrad=ctx.createLinearGradient(0,py,0,py+16);
+      pGrad.addColorStop(0,'#2a4a3a');
+      pGrad.addColorStop(1,'#1a2a1a');
+      ctx.fillStyle=pGrad;
+      roundR(ctx,p.x,py,p.w,p.h,4);
+      ctx.fill();
+      ctx.strokeStyle='#3a6a4a';
+      ctx.lineWidth=1.5;
+      ctx.stroke();
+    }
+  }
+
+  // ── TOWERS ──
+  for(const t of TOWERS) {
+    if(!t.alive) {
+      // Rubble
+      ctx.fillStyle='#2a1a0a';
+      ctx.fillRect(t.x-10, groundY-20, 60, 20);
+      ctx.fillStyle='#3a2a1a';
+      ctx.fillRect(t.x, groundY-35, 30, 15);
+      continue;
+    }
+    const ty = groundY - 90;
+    const isNexus = t.isNexus;
+    const col = t.team==='blue' ? (isNexus?'#0055ff':'#0088cc') : (isNexus?'#cc0000':'#aa2200');
+    const glowCol = t.team==='blue'?'rgba(0,100,255,0.3)':'rgba(200,0,0,0.3)';
+
+    // Glow
+    ctx.shadowColor=glowCol; ctx.shadowBlur=20;
+    // Tower body
+    ctx.fillStyle=col;
+    ctx.fillRect(t.x, ty, isNexus?60:44, 90);
+    ctx.shadowBlur=0;
+    // Battlements
+    const bw=isNexus?60:44;
+    ctx.fillStyle=t.team==='blue'?'#0066dd':'#cc1111';
+    for(let b=0;b<(isNexus?4:3);b++) {
+      ctx.fillRect(t.x+b*(bw/( isNexus?4:3))+1, ty-14, bw/(isNexus?5:4), 14);
+    }
+    // Icon
+    ctx.font=`${isNexus?26:20}px serif`; ctx.textAlign='center';
+    ctx.fillText(isNexus?'👑':t.team==='blue'?'🔵':'🔴', t.x+(isNexus?30:22), ty+50);
+    // HP bar
+    const hpPct=t.hp/t.maxHp;
+    ctx.fillStyle='#0a0a0a'; ctx.fillRect(t.x, ty-22, isNexus?60:44, 8);
+    ctx.fillStyle=hpPct>0.5?'#00ff88':hpPct>0.25?'#ffaa00':'#ff2244';
+    ctx.fillRect(t.x, ty-22, (isNexus?60:44)*hpPct, 8);
+    ctx.font='8px Orbitron'; ctx.textAlign='center'; ctx.fillStyle='#fff';
+    ctx.fillText(`${t.hp|0}`, t.x+(isNexus?30:22), ty-25);
+    // Range indicator (faint)
+    ctx.strokeStyle=t.team==='blue'?'rgba(0,100,255,0.08)':'rgba(200,0,0,0.08)';
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(t.x+22,groundY-40,t.range,0,Math.PI*2); ctx.stroke();
+  }
+
+  // ── MINIONS ──
+  for(const m of minions) {
+    if(!m.alive) continue;
+    const my = m.y;
+    const mCol = m.team==='blue'?'#2244cc':'#cc2222';
+    // Shadow
+    ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.beginPath();
+    ctx.ellipse(m.x+m.w/2,m.y+m.h+2,m.w/2,4,0,0,Math.PI*2); ctx.fill();
+    // Body
+    ctx.fillStyle=mCol;
+    roundR(ctx,m.x,m.y,m.w,m.h,4);ctx.fill();
+    ctx.strokeStyle=m.team==='blue'?'#4466ff':'#ff4444';
+    ctx.lineWidth=1.5;ctx.stroke();
+    // Icon
+    ctx.font='13px serif'; ctx.textAlign='center';
+    ctx.fillText(m.team==='blue'?'🗡️':'🗡️',m.x+m.w/2,m.y+m.h-6);
+    // HP bar
+    const hpPct=m.hp/m.maxHp;
+    ctx.fillStyle='#111'; ctx.fillRect(m.x,m.y-8,m.w,5);
+    ctx.fillStyle=m.team==='blue'?'#4488ff':'#ff4444';
+    ctx.fillRect(m.x,m.y-8,m.w*hpPct,5);
+  }
+
+  // ── PROJECTILES ──
+  for(const p of projectiles) {
+    ctx.save();
+    ctx.shadowColor=p.color; ctx.shadowBlur=10;
+    ctx.fillStyle=p.color;
+    if(p.type==='burst') {
+      ctx.beginPath(); ctx.arc(p.x+p.w/2,p.y+p.h/2,p.w/2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+    } else if(p.type==='spin') {
+      ctx.beginPath(); ctx.arc(p.x+p.w/2,p.y+p.h/2,p.w/2,0,Math.PI*2); ctx.fill();
+    } else {
+      // normal / tower
+      ctx.fillRect(p.x,p.y,p.w,p.h);
+    }
+    ctx.restore();
+  }
+
+  // ── PARTICLES ──
+  for(const pt of particles) {
+    const alpha = pt.life/pt.maxLife;
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r*alpha,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // ── HEROES ──
+  drawHero(player);
+  drawHero(enemy);
+
+  ctx.restore(); // un-translate camera
+
+  // ── HUD overlays on canvas ──
+  // XP bar at bottom of canvas area
+  const xpPct = player.xp / player.xpNext;
+  ctx.fillStyle='#0a1020';
+  ctx.fillRect(0, H-4, W, 4);
+  ctx.fillStyle='#cc44ff';
+  ctx.fillRect(0, H-4, W*xpPct, 4);
+  // Level indicator
+  ctx.font='bold 11px Orbitron'; ctx.textAlign='left';
+  ctx.fillStyle='#cc44ff';
+  ctx.fillText(`Lv${player.level}`, 8, H-8);
+}
+
+function drawHero(h) {
+  if(h.dead) return;
+  const cx = h.x+h.w/2, cy=h.y+h.h/2;
+  const isBlue=h.team==='blue';
+
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.4)';
+  ctx.beginPath();ctx.ellipse(cx,h.y+h.h+3,h.w/2,5,0,0,Math.PI*2);ctx.fill();
+
+  // Shield ring
+  if(h.shielded && h.shieldTimer>0) {
+    ctx.save();
+    ctx.strokeStyle='rgba(255,215,0,'+( 0.4+0.4*Math.sin(frameCount/5))+')';
+    ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(cx,cy,h.w,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+
+  // Invincible flicker
+  if(h.invincible>0 && Math.floor(h.invincible/4)%2===0) {
+    ctx.globalAlpha=0.4;
+  }
+
+  // Body glow
+  ctx.shadowColor=h.color; ctx.shadowBlur=16;
+  ctx.fillStyle=isBlue?'#0033aa':'#880011';
+  roundR(ctx,h.x,h.y,h.w,h.h,6); ctx.fill();
+  ctx.shadowBlur=0;
+  // Border
+  ctx.strokeStyle=h.color; ctx.lineWidth=2;
+  roundR(ctx,h.x,h.y,h.w,h.h,6); ctx.stroke();
+
+  // Hero icon
+  ctx.font='24px serif'; ctx.textAlign='center';
+  ctx.fillText(h.icon, cx, h.y+h.h-8);
+
+  ctx.globalAlpha=1;
+
+  // HP bar
+  const hpPct=h.hp/h.maxHp;
+  ctx.fillStyle='rgba(0,0,0,0.7)'; roundR(ctx,h.x,h.y-18,h.w,7,3); ctx.fill();
+  ctx.fillStyle=hpPct>0.5?'#00ff88':hpPct>0.25?'#ffaa00':'#ff2244';
+  roundR(ctx,h.x,h.y-18,h.w*hpPct,7,3); ctx.fill();
+  // MP bar
+  const mpPct=h.mp/h.maxMp;
+  ctx.fillStyle='rgba(0,0,0,0.7)'; roundR(ctx,h.x,h.y-9,h.w,5,2); ctx.fill();
+  ctx.fillStyle='#6633cc';
+  roundR(ctx,h.x,h.y-9,h.w*mpPct,5,2); ctx.fill();
+
+  // Name
+  ctx.font='bold 9px Orbitron'; ctx.textAlign='center';
+  ctx.fillStyle=h.color;
+  ctx.fillText(isBlue?`YOU Lv${h.level}`:`AI Lv${h.level}`, cx, h.y-22);
+}
+
+// ─── MINIMAP ─────────────────────────────────
+function drawMinimap() {
+  const mW=180,mH=36,scale=mW/WORLD_W;
+  mmCtx.clearRect(0,0,mW,mH);
+  mmCtx.fillStyle='#0a1020'; mmCtx.fillRect(0,0,mW,mH);
+
+  // Towers
+  for(const t of TOWERS) {
+    if(!t.alive) continue;
+    mmCtx.fillStyle=t.team==='blue'?'#0066ff':'#ff2244';
+    mmCtx.fillRect(t.x*scale-2,mH/2-5,4,10);
+  }
+  // Minions
+  for(const m of minions) {
+    if(!m.alive) continue;
+    mmCtx.fillStyle=m.team==='blue'?'#4488ff':'#ff4444';
+    mmCtx.fillRect(m.x*scale,mH/2+2,2,3);
+  }
+  // Heroes
+  if(!player.dead){
+    mmCtx.fillStyle='#00ffcc';
+    mmCtx.fillRect(player.x*scale-2,mH/2-4,5,8);
+  }
+  if(!enemy.dead){
+    mmCtx.fillStyle='#ff8800';
+    mmCtx.fillRect(enemy.x*scale-2,mH/2-4,5,8);
+  }
+  // Camera view
+  mmCtx.strokeStyle='rgba(255,255,255,0.3)';
+  mmCtx.lineWidth=1;
+  mmCtx.strokeRect(CAM.x*scale,0,canvas.width*scale,mH);
+}
+
+// ─── HUD UPDATE ──────────────────────────────
+function updateHUD(now) {
+  // Player HP/MP
+  const phPct=player.hp/player.maxHp, pmPct=player.mp/player.maxMp;
+  document.getElementById('p-hp-bar').style.width=(phPct*100)+'%';
+  document.getElementById('p-mp-bar').style.width=(pmPct*100)+'%';
+  document.getElementById('p-hp-txt').textContent=`${player.hp|0}/${player.maxHp}`;
+  document.getElementById('p-gold-txt').textContent=`💰${player.gold|0}`;
+
+  // Enemy HP/MP
+  const ehPct=enemy.hp/enemy.maxHp, emPct=enemy.mp/enemy.maxMp;
+  document.getElementById('e-hp-bar').style.width=(ehPct*100)+'%';
+  document.getElementById('e-mp-bar').style.width=(emPct*100)+'%';
+  document.getElementById('e-hp-txt').textContent=`${enemy.hp|0}/${enemy.maxHp}`;
+
+  // Timer
+  const elapsed = Math.floor((now-startTime)/1000);
+  const mm=String(Math.floor(elapsed/60)).padStart(2,'0');
+  const ss=String(elapsed%60).padStart(2,'0');
+  document.getElementById('timer').textContent=`${mm}:${ss}`;
+
+  // Wave
+  document.getElementById('minion-count').textContent=minions.length;
+
+  // Tower score
+  const bt=TOWERS.filter(t=>t.team==='blue'&&t.alive).length;
+  const rt=TOWERS.filter(t=>t.team==='red'&&t.alive).length;
+  document.getElementById('tower-score').textContent=`🏰${bt} vs ${rt}🏰`;
+
+  // Skill cooldowns
+  for(let i=0;i<5;i++){
+    const btn=document.getElementById('sk'+i);
+    const rem=Math.max(0,skillCds[i]-now);
+    const overlay=btn.querySelector('.cd-overlay');
+    if(rem>0){
+      btn.classList.remove('ready');
+      if(!overlay){
+        const ov=document.createElement('div');
+        ov.className='cd-overlay';
+        ov.textContent=(rem/1000).toFixed(1);
+        btn.appendChild(ov);
+      } else {
+        overlay.textContent=(rem/1000).toFixed(1);
+      }
+    } else {
+      btn.classList.add('ready');
+      if(overlay) overlay.remove();
+    }
+    // MP cost check
+    if(player.mp<SKILLS[i].mpCost) btn.style.opacity='0.5';
+    else btn.style.opacity='1';
+  }
+}
+function updateHUDKDA(){
+  document.getElementById('p-kills').textContent=player.kills;
+  document.getElementById('p-deaths').textContent=player.deaths;
+  document.getElementById('e-kills').textContent=enemy.kills;
+  document.getElementById('e-deaths').textContent=enemy.deaths;
+}
+
+// ─── REGEN ───────────────────────────────────
+function regenTick(now) {
+  [player, enemy].forEach(h=>{
+    if(h.dead) return;
+    if(now - h.lastMpRegen > 3000) {
+      h.lastMpRegen=now;
+      h.mp=Math.min(h.maxMp, h.mp+8+(h.level*1.5));
+      if(h===enemy && AI.state==='retreat') h.hp=Math.min(h.maxHp,h.hp+5);
+    }
+    // Shield timer
+    if(h.shieldTimer>0){h.shieldTimer--;if(h.shieldTimer<=0)h.shielded=false;}
+    // Invincible timer
+    if(h.invincible>0) h.invincible--;
+  });
+  // Particles
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=0.15;p.life--;}
+  particles=particles.filter(p=>p.life>0);
+}
+
+// ─── GAME OVER ───────────────────────────────
+function endGame(playerWon) {
+  gameRunning=false;
+  const elapsed=Math.floor((Date.now()-startTime)/1000);
+  const mm=String(Math.floor(elapsed/60)).padStart(2,'0');
+  const ss=String(elapsed%60).padStart(2,'0');
+  const go=document.getElementById('gameover');
+  const title=document.getElementById('go-title');
+  const stats=document.getElementById('go-stats');
+  title.textContent = playerWon ? 'VICTORY!' : 'DEFEATED';
+  title.className   = playerWon ? 'win' : 'lose';
+  stats.innerHTML   = `
+    Time: <span>${mm}:${ss}</span><br>
+    Kills: <span>${player.kills}</span> / Deaths: <span>${player.deaths}</span><br>
+    Gold earned: <span>${player.gold}G</span><br>
+    Level reached: <span>${player.level}</span><br>
+    Waves survived: <span>${waveNum}</span>
+  `;
+  go.classList.add('show');
+}
+
+// ─── NOTIF ───────────────────────────────────
+let notifTimer2=null;
+function showNotif(msg){
+  const n=document.getElementById('notif');
+  n.textContent=msg; n.style.display='block';
+  clearTimeout(notifTimer2);
+  notifTimer2=setTimeout(()=>n.style.display='none',2500);
+}
+
+// ─── HELPERS ─────────────────────────────────
+function roundR(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);
+  ctx.closePath();
+}
+
+// ─── MAIN LOOP ───────────────────────────────
+function loop() {
+  if(!gameRunning) return;
+  frameCount++;
+  const now=Date.now();
+
+  // Wave spawning — every 30 seconds
+  waveTimer++;
+  if(waveTimer >= 1800) { // 30s at 60fps
+    waveTimer=0;
+    spawnWave();
+  }
+
+  handleInput();
+  applyPhysics(player);
+  applyPhysics(enemy);
+  updateEnemyAI(now);
+  updateMinions(now);
+  updateTowers(now);
+  updateProjectiles(now);
+  regenTick(now);
+  updateCamera();
+
+  draw(now);
+  drawMinimap();
+  updateHUD(now);
+
+  requestAnimationFrame(loop);
+}
+
+// ─── START ───────────────────────────────────
+initGame();
+// First wave immediately
+setTimeout(spawnWave, 3000);
+</script>
+</body>
+</html>
